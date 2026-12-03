@@ -2,7 +2,7 @@
 
 A **real-time market-data pipeline** with a **natural-language stock screener** on top.
 
-Ask *"large-cap tech, P/E under 20, up 5% this week"* and get a table back in about a second, computed from a live stream.
+Ask *"large-cap tech, P/E under 20, up 5% this week"* and get a table back, computed from a live stream.
 
 ```
  price feed ──► Kafka ──► Flink SQL (1-min OHLCV, event-time windows) ──► Iceberg on S3/MinIO
