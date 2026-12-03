@@ -1,0 +1,64 @@
+# market-pulse
+
+A **real-time market-data pipeline** with a **natural-language stock screener** on top.
+
+Ask *"large-cap tech, P/E under 20, up 5% this week"* and get a table back in about a second, computed from a live stream.
+
+```
+ price feed ──► Kafka ──► Flink SQL (1-min OHLCV, event-time windows) ──► Iceberg on S3/MinIO
+     │            │                                                          │
+     │            └──► cache-writer ──► Valkey (latest price, cached specs)   │
+     │                                         │                             │
+     ▼                                         ▼                             ▼
+                      screener API:  question ──► Claude ──► JSON spec ──► our compiler ──► SQL ──► DuckDB
+```
+
+## Why it's built this way
+
+**The model never writes SQL.** Claude fills in a small JSON *query spec* (fields, operators, values, sort, limit), constrained by a strict schema. Our own compiler turns the spec into **parameterised** SQL over one read-only view, using column names from an allowlist. So:
+
+- SQL injection is impossible by construction. Values are always bound parameters, and identifiers only ever come from the allowlist ([tests](tests/test_spec_and_compiler.py)).
+- No runaway queries: the row limit is capped and there are no joins or subqueries to generate.
+- Every answer is explainable. The API returns the spec, the SQL and the model's one-line explanation alongside the rows.
+- Questions the data can't answer (news, forecasts, "what should I buy") are refused, not invented.
+
+**The cache stores translations, not results.** The paid, slow step (question → spec) is cached in Valkey, keyed by the normalised question and the prompt version. Results are always recomputed, so a cached screen still shows live prices.
+
+**Streaming is event-time.** Flink assigns ticks to 1-minute windows by trade time, with a watermark for late data, and writes OHLCV bars to an Apache Iceberg table. DuckDB reads Iceberg directly, so the same table serves the screener, notebooks, or Spark later.
+
+| Component | Tech |
+|---|---|
+| Ingest | Kafka 3.9 (KRaft, no ZooKeeper), idempotent producer |
+| Stream processing | Flink 1.20 SQL, tumbling event-time windows |
+| Lakehouse | Apache Iceberg (REST catalog) on MinIO (S3 API) |
+| Hot cache | Valkey 8 |
+| Query | DuckDB |
+| AI | Claude (`claude-opus-5-5`) with structured outputs, prompt caching, refusal fallbacks |
+
+## Quick start
+
+```bash
+make test                          # 22 unit tests, no Docker or API key needed
+export ANTHROPIC_API_KEY=...
+make up                            # Kafka, Flink, Iceberg, MinIO, Valkey, feed, screener
+make screen Q="large-cap tech, P/E under 20, up 5% this week"
+make evals                         # score the translator on evals/questions.json
+```
+
+## Data
+
+Companies are **fictional** (Novatek, Qubitline, ...) with made-up fundamentals, and prices come from a simulator (geometric Brownian motion with occasional news jumps). That keeps the demo free and avoids anyone mistaking it for real data. To use real data, replace `feed.py` with a websocket client for your market-data provider and load real fundamentals into `fundamentals.parquet`.
+
+**Not investment advice.** The screener filters data; it does not recommend anything.
+
+## Roadmap
+
+- [ ] Real feed adapter (websocket) behind the same `Tick` interface
+- [ ] Iceberg compaction + snapshot expiry job
+- [ ] Semantic cache (embedding similarity) for paraphrased questions
+- [ ] Grafana dashboard: consumer lag, Flink checkpoint duration, screener p95
+- [ ] Kubernetes deploy (Strimzi + Flink operator)
+
+## License
+
+MIT

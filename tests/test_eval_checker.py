@@ -1,0 +1,28 @@
+import json
+import sys
+from pathlib import Path
+
+from test_spec_and_compiler import LARGE_CAP_TECH
+
+from market_pulse.screener.spec import QuerySpec
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "evals"))
+from run_evals import check  # noqa: E402
+
+CASES = json.loads((Path(__file__).parents[1] / "evals" / "questions.json").read_text())
+
+
+def test_expected_spec_passes():
+    ok, why = check(QuerySpec.model_validate(LARGE_CAP_TECH), CASES[0]["expect"])
+    assert ok, why
+
+
+def test_missing_filter_fails():
+    spec = QuerySpec.model_validate(LARGE_CAP_TECH | {"filters": LARGE_CAP_TECH["filters"][:2]})
+    ok, why = check(spec, CASES[0]["expect"])
+    assert not ok and "missing" in why
+
+
+def test_unsupported_expectation():
+    assert check(None, {"unsupported": True})[0]
+    assert not check(QuerySpec.model_validate(LARGE_CAP_TECH), {"unsupported": True})[0]

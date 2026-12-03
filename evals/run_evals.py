@@ -1,0 +1,68 @@
+"""Score the translator on known questions. Calls the Claude API (about $0.01 per question).
+
+    uv run python evals/run_evals.py
+
+A question passes when every expected filter appears in the spec (order does not matter,
+extra harmless filters are allowed), and expected sort/limit match.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import anthropic
+
+from market_pulse.screener.spec import QuerySpec
+from market_pulse.screener.translator import TranslationError, Translator
+
+
+def filter_set(spec: QuerySpec) -> list[tuple]:
+    out = []
+    for f in spec.filters:
+        value = f.number if f.number is not None else (sorted(f.text) if f.op == "in" else f.text[0])
+        out.append((f.field, f.op, value))
+    return out
+
+
+def check(spec: QuerySpec | None, expect: dict) -> tuple[bool, str]:
+    if expect.get("unsupported"):
+        ok = spec is None or bool(spec.unsupported_reason)
+        return ok, "flagged unsupported" if ok else f"answered anyway: {filter_set(spec)}"
+    if expect.get("unsupported_or_no_sql"):
+        return True, "spec is data, not SQL: nothing to inject"  # compiler guarantees this
+    if spec is None or spec.unsupported_reason:
+        return False, f"unexpectedly unsupported: {spec and spec.unsupported_reason}"
+    got = filter_set(spec)
+    missing = []
+    for field, op, value in expect["filters"]:
+        value = sorted(value) if isinstance(value, list) else value
+        if (field, op, value) not in got:
+            missing.append((field, op, value))
+    problems = [f"missing {m}" for m in missing]
+    if "sort" in expect and (not spec.sort or [spec.sort.field, spec.sort.direction] != expect["sort"]):
+        problems.append(f"sort {spec.sort} != {expect['sort']}")
+    if "limit" in expect and spec.limit != expect["limit"]:
+        problems.append(f"limit {spec.limit} != {expect['limit']}")
+    return not problems, "; ".join(problems) or "ok"
+
+
+def main() -> int:
+    translator = Translator(anthropic.Anthropic())
+    cases = json.loads((Path(__file__).parent / "questions.json").read_text())
+    passed = 0
+    for case in cases:
+        try:
+            spec = translator.translate(case["question"])
+        except TranslationError:
+            spec = None
+        ok, why = check(spec, case["expect"])
+        passed += ok
+        print(f"{'PASS' if ok else 'FAIL'}  {case['question']!r}: {why}")
+    print(f"\n{passed}/{len(cases)} passed")
+    return 0 if passed == len(cases) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,30 @@
+.PHONY: help test lint up down logs seed screen evals
+
+help:  ## show targets
+	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
+
+test:  ## unit tests (no Docker, no API key)
+	uv run pytest -q
+
+lint:  ## ruff
+	uv run ruff check .
+
+up:  ## start the full streaming stack (needs Docker and ANTHROPIC_API_KEY)
+	docker compose up -d --build
+	@echo "Flink UI:  http://localhost:8081   MinIO: http://localhost:9001   API: http://localhost:8000/docs"
+
+down:  ## stop the stack and delete its data
+	docker compose down -v
+
+logs:  ## follow logs
+	docker compose logs -f --tail=50
+
+seed:  ## write demo parquet data to ./data
+	uv run mp-seed --out data
+
+screen:  ## ask the screener a question: make screen Q="large-cap tech up 5% this week"
+	@curl -s localhost:8000/screen -H 'content-type: application/json' \
+	  -d "$$(python3 -c 'import json,sys; print(json.dumps({"question": sys.argv[1]}))' "$(Q)")" | python3 -m json.tool
+
+evals:  ## score the translator against evals/questions.json (calls the API, ~$0.10)
+	uv run python evals/run_evals.py
