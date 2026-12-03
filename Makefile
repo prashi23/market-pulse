@@ -13,6 +13,8 @@ demo:  ## run the screener UI on :8000 with seeded data and recorded translation
 	uv run mp-seed --out data
 	MP_DEMO=1 DATA_DIR=data PORT=8000 uv run mp-screener
 
+README_URL ?= https://github.com/prashi23/market-pulse#readme
+
 static-demo:  ## write a server-free copy of the UI to dist/static-demo (README_URL=... to link the repo)
 	uv run python -m market_pulse.static_demo --out dist/static-demo $(if $(README_URL),--readme-url "$(README_URL)")
 
