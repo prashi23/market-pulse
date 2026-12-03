@@ -1,4 +1,4 @@
-.PHONY: help test lint up down logs seed screen evals
+.PHONY: help test lint demo static-demo up down logs seed screen evals
 
 help:  ## show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -8,6 +8,13 @@ test:  ## unit tests (no Docker, no API key)
 
 lint:  ## ruff
 	uv run ruff check .
+
+demo:  ## run the screener UI on :8000 with seeded data and recorded translations (no Docker, no API key)
+	uv run mp-seed --out data
+	MP_DEMO=1 DATA_DIR=data PORT=8000 uv run mp-screener
+
+static-demo:  ## write a server-free copy of the UI to dist/static-demo (README_URL=... to link the repo)
+	uv run python -m market_pulse.static_demo --out dist/static-demo $(if $(README_URL),--readme-url "$(README_URL)")
 
 up:  ## start the full streaming stack (needs Docker and ANTHROPIC_API_KEY)
 	docker compose up -d --build

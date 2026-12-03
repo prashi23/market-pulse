@@ -38,11 +38,13 @@ UNIVERSE: tuple[Company, ...] = (
     Company("LDGR", "Ledgerly", "Financials", 420, 3.10, 0.50, 74.0, 0.38),
     Company("PTRO", "Petrova Energy", "Energy", 3100, 8.90, 3.60, 104.0, 0.27),
     Company("SOLR", "Solaris Grid", "Energy", 700, 1.10, 0.20, 29.5, 0.55),
+    Company("EMBR", "Emberline Energy", "Energy", 60, 1.40, 0.30, 18.5, 0.50),
     Company("CRTE", "Crate & Cart", "Consumer", 1300, 4.40, 1.40, 88.0, 0.24),
     Company("BREW", "Brewhaus Brands", "Consumer", 510, 2.90, 1.90, 47.0, 0.20),
     Company("TRAK", "Trakline Rail", "Industrials", 980, 6.70, 2.20, 132.0, 0.21),
-    Company("AERO", "Aerowind Dynamics", "Industrials", 260, 3.30, 0.60, 71.0, 0.35),
+    Company("AERO", "Aerowind Dynamics", "Industrials", 260, 5.40, 0.60, 71.0, 0.35),
     Company("VOLT", "Voltline Utilities", "Utilities", 1100, 3.80, 2.90, 64.0, 0.14),
+    Company("KSTR", "Kestrel Power", "Utilities", 45, 1.90, 1.10, 31.0, 0.18),
 )
 
 BY_SYMBOL = {c.symbol: c for c in UNIVERSE}

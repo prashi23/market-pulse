@@ -38,12 +38,16 @@ Ask *"large-cap tech, P/E under 20, up 5% this week"* and get a table back, comp
 ## Quick start
 
 ```bash
-make test                          # 22 unit tests, no Docker or API key needed
+make demo                          # screener UI on localhost:8000: seeded data, recorded translations, no Docker or API key
+make test                          # unit tests, no Docker or API key needed
 export ANTHROPIC_API_KEY=...
 make up                            # Kafka, Flink, Iceberg, MinIO, Valkey, feed, screener
 make screen Q="large-cap tech, P/E under 20, up 5% this week"
 make evals                         # score the translator on evals/questions.json
+make static-demo                   # server-free copy of the UI in dist/static-demo (sample questions only)
 ```
+
+![Screener](docs/screenshot.png)
 
 ## Data
 

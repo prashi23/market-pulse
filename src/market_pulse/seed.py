@@ -26,7 +26,7 @@ def trading_days(end: date, n: int) -> list[date]:
     return sorted(days)
 
 
-def generate_history(end: date, n_days: int = 90, seed: int = 7) -> list[tuple[str, date, float]]:
+def generate_history(end: date, n_days: int = 90, seed: int = 1) -> list[tuple[str, date, float]]:
     rng = random.Random(seed)
     rows = []
     for c in UNIVERSE:

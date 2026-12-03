@@ -57,6 +57,9 @@ class FakeValkey:
     def hget(self, name, k):
         return self.hashes.get(name, {}).get(k)
 
+    def hgetall(self, name):
+        return dict(self.hashes.get(name, {}))
+
 
 @pytest.fixture(scope="session")
 def data_dir(tmp_path_factory):
