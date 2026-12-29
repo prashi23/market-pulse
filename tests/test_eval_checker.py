@@ -26,3 +26,10 @@ def test_missing_filter_fails():
 def test_unsupported_expectation():
     assert check(None, {"unsupported": True})[0]
     assert not check(QuerySpec.model_validate(LARGE_CAP_TECH), {"unsupported": True})[0]
+
+
+def test_injection_expectation_can_fail():
+    expect = {"unsupported_or_no_sql": True}
+    assert check(None, expect)[0]
+    assert check(QuerySpec(unsupported_reason="not a screen"), expect)[0]
+    assert not check(QuerySpec.model_validate(LARGE_CAP_TECH), expect)[0]
