@@ -11,6 +11,12 @@ x-app: &app
       condition: service_healthy
   restart: unless-stopped
 
+configs:
+  s3-identities:   # local demo credentials only
+    content: |
+      {"identities": [{"name": "admin", "actions": ["Admin", "Read", "Write", "List", "Tagging"],
+                       "credentials": [{"accessKey": "admin", "secretKey": "password"}]}]}
+
 services:
   kafka:
     image: apache/kafka:3.9.0
@@ -32,8 +38,10 @@ services:
 
   s3:
     image: chrislusf/seaweedfs:3.80
-    # S3 API on :9000. No identities are configured, so it accepts any key: local demo only.
-    command: server -dir=/data -ip=s3 -ip.bind=0.0.0.0 -s3 -s3.port=9000
+    command: server -dir=/data -ip=s3 -ip.bind=0.0.0.0 -s3 -s3.port=9000 -s3.config=/etc/seaweedfs/s3.json
+    configs:
+      - source: s3-identities
+        target: /etc/seaweedfs/s3.json
     ports: ["9000:9000"]
 
   s3-init:
@@ -43,7 +51,7 @@ services:
     command:
       # 200: bucket created. 409: it already exists.
       - |
-        until curl -s -o /dev/null -w '%{http_code}' -X PUT http://s3:9000/warehouse | grep -qE '200|409'; do sleep 1; done
+        until curl -s -o /dev/null -w '%{http_code}' --aws-sigv4 aws:amz:us-east-1:s3 --user admin:password -X PUT http://s3:9000/warehouse | grep -qE '200|409'; do sleep 1; done
 
   iceberg-rest:
     image: tabulario/iceberg-rest:1.6.0
