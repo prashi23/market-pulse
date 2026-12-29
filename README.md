@@ -5,7 +5,7 @@ A **real-time market-data pipeline** with a **natural-language stock screener** 
 Ask *"large-cap tech, P/E under 20, up 5% this week"* and get a table back, computed from a live stream.
 
 ```
- price feed ──► Kafka ──► Flink SQL (1-min OHLCV, event-time windows) ──► Iceberg on S3/MinIO
+ price feed ──► Kafka ──► Flink SQL (1-min OHLCV, event-time windows) ──► Iceberg on S3 (SeaweedFS)
      │            │                                                          │
      │            └──► cache-writer ──► Valkey (latest price, cached specs)   │
      │                                         │                             │
@@ -30,7 +30,7 @@ Ask *"large-cap tech, P/E under 20, up 5% this week"* and get a table back, comp
 |---|---|
 | Ingest | Kafka 3.9 (KRaft, no ZooKeeper), idempotent producer |
 | Stream processing | Flink 1.20 SQL, tumbling event-time windows |
-| Lakehouse | Apache Iceberg (REST catalog) on MinIO (S3 API) |
+| Lakehouse | Apache Iceberg (REST catalog) on SeaweedFS (S3 API) |
 | Hot cache | Valkey 8 |
 | Query | DuckDB |
 | AI | Claude (`claude-opus-5-5`) with structured outputs, prompt caching, refusal fallbacks |
@@ -41,7 +41,7 @@ Ask *"large-cap tech, P/E under 20, up 5% this week"* and get a table back, comp
 make demo                          # screener UI on localhost:8000: seeded data, recorded translations, no Docker or API key
 make test                          # unit tests, no Docker or API key needed
 export ANTHROPIC_API_KEY=...
-make up                            # Kafka, Flink, Iceberg, MinIO, Valkey, feed, screener
+make up                            # Kafka, Flink, Iceberg, SeaweedFS, Valkey, feed, screener
 make screen Q="large-cap tech, P/E under 20, up 5% this week"
 make evals                         # score the translator on evals/questions.json
 make static-demo                   # server-free copy of the UI in dist/static-demo (sample questions only)

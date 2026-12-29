@@ -83,7 +83,7 @@ def iceberg_from_env() -> dict[str, str] | None:
         return None
     return {
         "catalog_uri": uri,
-        "s3_endpoint": os.getenv("S3_ENDPOINT", "minio:9000"),
+        "s3_endpoint": os.getenv("S3_ENDPOINT", "s3:9000"),
         "s3_key": os.getenv("S3_ACCESS_KEY", "admin"),
         "s3_secret": os.getenv("S3_SECRET_KEY", "password"),
     }

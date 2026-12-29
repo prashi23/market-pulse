@@ -20,7 +20,7 @@ static-demo:  ## write a server-free copy of the UI to dist/static-demo (README_
 
 up:  ## start the full streaming stack (needs Docker and ANTHROPIC_API_KEY)
 	docker compose up -d --build
-	@echo "Flink UI:  http://localhost:8081   MinIO: http://localhost:9001   API: http://localhost:8000/docs"
+	@echo "Flink UI:  http://localhost:8081   API: http://localhost:8000/docs"
 
 down:  ## stop the stack and delete its data
 	docker compose down -v
