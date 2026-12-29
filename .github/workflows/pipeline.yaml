@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash   # turns on pipefail, so a failure piped into tee still fails the step
+
 env:
   ANTHROPIC_API_KEY: unused-placeholder   # compose requires a value; nothing here calls the API
 
@@ -36,6 +40,8 @@ jobs:
       - name: Collect state
         if: always()
         run: |
+          set +e
+          mkdir -p proof
           curl -s localhost:8081/jobs/overview | jq . > proof/flink-jobs.json || true
           docker compose ps -a > proof/services.txt
           docker compose logs --no-color --tail=100 > proof/logs.txt
