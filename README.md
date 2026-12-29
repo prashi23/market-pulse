@@ -51,7 +51,7 @@ make static-demo                   # server-free copy of the UI in dist/static-d
 
 **Does it run?** Yes: see [a real run](docs/proof-run.md), or start the `pipeline` workflow yourself. With an open model (Qwen 3.5 9b), the translator got 7 of 8 eval questions right; [scores and misses](docs/proof-run.md#the-translator-with-a-real-model) are in the same file.
 
-To use an open model instead of Claude, set `SCREENER_MODEL=ollama/<name>`, and `OLLAMA_HOST` if [Ollama](https://ollama.com) is not on `127.0.0.1:11434`. No API key is needed.
+To run the evals on an open model instead of Claude, set `SCREENER_MODEL=ollama/<name>`, and `OLLAMA_HOST` if [Ollama](https://ollama.com) is not on `127.0.0.1:11434`. No API key is needed. `docker-compose.yml` does not pass these settings on, so `make up` still uses Claude.
 
 ## Data
 
