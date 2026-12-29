@@ -1,0 +1,52 @@
+# Proof that the pipeline runs: Kafka -> Flink -> Iceberg, then a compiled screen over the live table.
+# No API key: this checks the data path, not the model. The evals workflow covers the model.
+name: pipeline
+
+on:
+  pull_request:
+    paths: ["src/**", "flink/**", "docker-compose.yml", "Dockerfile", "scripts/**", ".github/workflows/pipeline.yaml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  ANTHROPIC_API_KEY: unused-placeholder   # compose requires a value; nothing here calls the API
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Start the stack
+        run: docker compose up -d --build
+      - name: Wait for 1-minute bars in Iceberg, then query them
+        run: |
+          mkdir -p proof
+          for _ in $(seq 48); do
+            if docker compose exec -T screener python - < scripts/pipeline_check.py > proof/pipeline.txt 2> proof/last-error.txt; then
+              cat proof/pipeline.txt; exit 0
+            fi
+            sleep 10
+          done
+          cat proof/pipeline.txt proof/last-error.txt; exit 1
+      - name: Collect state
+        if: always()
+        run: |
+          curl -s localhost:8081/jobs/overview | jq . > proof/flink-jobs.json || true
+          docker compose ps -a > proof/services.txt
+          docker compose logs --no-color --tail=100 > proof/logs.txt
+          {
+            echo "## Streaming run"; echo "Commit \`${GITHUB_SHA}\`"
+            echo '```'; cat proof/pipeline.txt; echo '```'
+            echo "### Flink jobs"; echo '```json'; cat proof/flink-jobs.json; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pipeline-proof
+          path: proof/
+          retention-days: 90
