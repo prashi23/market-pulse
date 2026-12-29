@@ -33,7 +33,7 @@ Ask *"large-cap tech, P/E under 20, up 5% this week"* and get a table back, comp
 | Lakehouse | Apache Iceberg (REST catalog) on SeaweedFS (S3 API) |
 | Hot cache | Valkey 8 |
 | Query | DuckDB |
-| AI | Claude (`claude-opus-5-5`) with structured outputs, prompt caching, refusal fallbacks |
+| AI | Claude (`claude-opus-5-5`) with structured outputs, prompt caching, refusal fallbacks; or an open model through Ollama |
 
 ## Quick start
 
@@ -49,7 +49,9 @@ make static-demo                   # server-free copy of the UI in dist/static-d
 
 ![Screener](docs/screenshot.png)
 
-**Does it run?** Yes: see [a real run](docs/proof-run.md), or start the `pipeline` workflow yourself.
+**Does it run?** Yes: see [a real run](docs/proof-run.md), or start the `pipeline` workflow yourself. With an open model (Qwen 3.5 9b), the translator got 7 of 8 eval questions right; [scores and misses](docs/proof-run.md#the-translator-with-a-real-model) are in the same file.
+
+To use an open model instead of Claude, set `SCREENER_MODEL=ollama/<name>`, and `OLLAMA_HOST` if [Ollama](https://ollama.com) is not on `127.0.0.1:11434`. No API key is needed.
 
 ## Data
 
