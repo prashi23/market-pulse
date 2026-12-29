@@ -154,14 +154,16 @@ def main() -> None:
         uvicorn.run(app, host=os.getenv("HOST", "127.0.0.1"), port=port)
         return
 
-    import anthropic
     import redis
+
+    from .ollama import client_for
 
     valkey = None
     if url := os.getenv("VALKEY_URL"):
         valkey = redis.Redis.from_url(url)
     con = db.connect(os.getenv("DATA_DIR", "data"), db.iceberg_from_env())
-    app = create_app(Translator(anthropic.Anthropic()), con, SpecCache(valkey), valkey)
+    model = os.getenv("SCREENER_MODEL") or MODEL
+    app = create_app(Translator(client_for(model), model=model), con, SpecCache(valkey), valkey)
     uvicorn.run(app, host="0.0.0.0", port=port)
 
 

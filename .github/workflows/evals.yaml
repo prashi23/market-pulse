@@ -1,35 +1,54 @@
-# Scores the translator on evals/questions.json using the real model. Needs the ANTHROPIC_API_KEY secret.
+# Scores the translator on evals/questions.json. Free by default: an open model runs on the GitHub runner itself.
+# Start it by hand with a Claude model name to use the API instead (needs the ANTHROPIC_API_KEY secret).
 name: evals
 
 on:
   workflow_dispatch:
+    inputs:
+      models:
+        description: JSON list of models. "ollama/<name>" runs an open model on the runner.
+        default: '["ollama/qwen3.5:4b", "ollama/qwen3.5:9b"]'
 
 permissions:
   contents: read
 
 jobs:
   evals:
+    name: ${{ matrix.model }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(inputs.models) }}
     env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      SCREENER_MODEL: ${{ matrix.model }}
+      OLLAMA_VERSION: 0.40.26
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v6
-      - name: Run evals
+      - name: Start the open model
+        if: startsWith(matrix.model, 'ollama/')
         run: |
-          test -n "$ANTHROPIC_API_KEY" || { echo "::error::Add the ANTHROPIC_API_KEY repository secret first"; exit 1; }
+          curl -fsSL https://ollama.com/install.sh | sh
+          for _ in $(seq 30); do curl -sf localhost:11434/api/version && break; sleep 1; done
+          ollama pull "${SCREENER_MODEL#ollama/}"
+          ollama list
+      - name: Run evals
+        env:
+          ANTHROPIC_API_KEY: ${{ !startsWith(matrix.model, 'ollama/') && secrets.ANTHROPIC_API_KEY || '' }}
+        run: |
           set -o pipefail
           uv run python evals/run_evals.py | tee evals-output.txt
       - name: Summary
         if: always()
         run: |
-          { echo "## Screener evals"; echo "Commit \`${GITHUB_SHA}\`"; echo '```'; cat evals-output.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Evals: $SCREENER_MODEL"; echo "Commit \`${GITHUB_SHA}\`"; echo '```'; cat evals-output.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: eval-results
+          name: eval-results-${{ strategy.job-index }}
           path: evals-output.txt
           retention-days: 90

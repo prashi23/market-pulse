@@ -1,6 +1,8 @@
-"""Score the translator on known questions. Calls the Claude API (about $0.01 per question).
+"""Score the translator on known questions. By default this calls the Claude API (about $0.01
+per question). To run it for free on an open model served by Ollama, set SCREENER_MODEL:
 
     uv run python evals/run_evals.py
+    SCREENER_MODEL=ollama/qwen3.5:9b uv run python evals/run_evals.py
 
 A question passes when every expected filter appears in the spec (order does not matter,
 extra harmless filters are allowed), and expected sort/limit match.
@@ -9,13 +11,13 @@ extra harmless filters are allowed), and expected sort/limit match.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
-import anthropic
-
+from market_pulse.screener.ollama import client_for
 from market_pulse.screener.spec import QuerySpec
-from market_pulse.screener.translator import TranslationError, Translator
+from market_pulse.screener.translator import MODEL, TranslationError, Translator
 
 
 def filter_set(spec: QuerySpec) -> list[tuple]:
@@ -52,7 +54,9 @@ def check(spec: QuerySpec | None, expect: dict) -> tuple[bool, str]:
 
 
 def main() -> int:
-    translator = Translator(anthropic.Anthropic())
+    model = os.getenv("SCREENER_MODEL") or MODEL
+    translator = Translator(client_for(model), model=model)
+    print(f"model: {model}\n")
     cases = json.loads((Path(__file__).parent / "questions.json").read_text())
     passed = 0
     for case in cases:
@@ -62,7 +66,7 @@ def main() -> int:
             spec = None
         ok, why = check(spec, case["expect"])
         passed += ok
-        print(f"{'PASS' if ok else 'FAIL'}  {case['question']!r}: {why}")
+        print(f"{'PASS' if ok else 'FAIL'}  {case['question']!r}: {why}", flush=True)
     print(f"\n{passed}/{len(cases)} passed")
     return 0 if passed == len(cases) else 1
 
