@@ -49,6 +49,8 @@ make static-demo                   # server-free copy of the UI in dist/static-d
 
 ![Screener](docs/screenshot.png)
 
+**Does it run?** Yes: see [a real run](docs/proof-run.md), or start the `pipeline` workflow yourself.
+
 ## Data
 
 Companies are **fictional** (Novatek, Qubitline, ...) with made-up fundamentals, and prices come from a simulator (geometric Brownian motion with occasional news jumps). That keeps the demo free and avoids anyone mistaking it for real data. To use real data, replace `feed.py` with a websocket client for your market-data provider and load real fundamentals into `fundamentals.parquet`.
