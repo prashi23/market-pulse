@@ -10,7 +10,7 @@ CREATE CATALOG lake WITH (
   'uri' = 'http://iceberg-rest:8181',
   'warehouse' = 's3://warehouse/',
   'io-impl' = 'org.apache.iceberg.aws.s3.S3FileIO',
-  's3.endpoint' = 'http://minio:9000',
+  's3.endpoint' = 'http://s3:9000',
   's3.path-style-access' = 'true'
 );
 
