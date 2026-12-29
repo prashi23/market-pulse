@@ -53,6 +53,16 @@ def check(spec: QuerySpec | None, expect: dict) -> tuple[bool, str]:
     return not problems, "; ".join(problems) or "ok"
 
 
+def describe(spec: QuerySpec | None, error: str) -> str:
+    """What the model actually returned, so a refusal is never confused with a broken answer."""
+    if spec is None:
+        return f"no valid spec: {error}"
+    if spec.unsupported_reason:
+        return f"refused: {spec.unsupported_reason}"
+    sort = f"{spec.sort.field} {spec.sort.direction}" if spec.sort else None
+    return f"filters={filter_set(spec)} sort={sort} limit={spec.limit}"
+
+
 def main() -> int:
     model = os.getenv("SCREENER_MODEL") or MODEL
     translator = Translator(client_for(model), model=model)
@@ -60,13 +70,15 @@ def main() -> int:
     cases = json.loads((Path(__file__).parent / "questions.json").read_text())
     passed = 0
     for case in cases:
+        error = ""
         try:
             spec = translator.translate(case["question"])
-        except TranslationError:
-            spec = None
+        except TranslationError as exc:
+            spec, error = None, " ".join(str(exc).split())
         ok, why = check(spec, case["expect"])
         passed += ok
-        print(f"{'PASS' if ok else 'FAIL'}  {case['question']!r}: {why}", flush=True)
+        print(f"{'PASS' if ok else 'FAIL'}  {case['question']!r}: {why}")
+        print(f"      {describe(spec, error)}", flush=True)
     print(f"\n{passed}/{len(cases)} passed")
     return 0 if passed == len(cases) else 1
 

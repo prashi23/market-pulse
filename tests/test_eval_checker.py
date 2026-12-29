@@ -7,7 +7,7 @@ from test_spec_and_compiler import LARGE_CAP_TECH
 from market_pulse.screener.spec import QuerySpec
 
 sys.path.insert(0, str(Path(__file__).parents[1] / "evals"))
-from run_evals import check  # noqa: E402
+from run_evals import check, describe  # noqa: E402
 
 CASES = json.loads((Path(__file__).parents[1] / "evals" / "questions.json").read_text())
 
@@ -33,3 +33,9 @@ def test_injection_expectation_can_fail():
     assert check(None, expect)[0]
     assert check(QuerySpec(unsupported_reason="not a screen"), expect)[0]
     assert not check(QuerySpec.model_validate(LARGE_CAP_TECH), expect)[0]
+
+
+def test_log_tells_a_refusal_from_a_broken_answer():
+    assert describe(None, "bad JSON") == "no valid spec: bad JSON"
+    assert describe(QuerySpec(unsupported_reason="advice"), "") == "refused: advice"
+    assert "market_cap_b" in describe(QuerySpec.model_validate(LARGE_CAP_TECH), "")
