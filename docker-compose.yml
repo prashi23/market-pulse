@@ -97,8 +97,15 @@ services:
   flink-sql:
     build: flink
     depends_on: [flink-jobmanager, kafka, iceberg-rest]
-    environment: *flink-env
-    entrypoint: ["/opt/flink/bin/sql-client.sh", "-f", "/opt/sql/bars_1m.sql"]
+    environment:
+      <<: *flink-env
+      # rest.address is where the client submits the job; it defaults to localhost.
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        rest.address: flink-jobmanager
+        execution.checkpointing.interval: 30s
+    # Use the image's entrypoint: it is what applies FLINK_PROPERTIES.
+    command: ["/opt/flink/bin/sql-client.sh", "-f", "/opt/sql/bars_1m.sql"]
     restart: on-failure
 
   feed:

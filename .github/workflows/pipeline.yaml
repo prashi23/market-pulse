@@ -36,7 +36,9 @@ jobs:
             fi
             sleep 10
           done
-          cat proof/pipeline.txt proof/last-error.txt; exit 1
+          cat proof/pipeline.txt proof/last-error.txt
+          curl -s "localhost:8081/jobs/$(curl -s localhost:8081/jobs | jq -r '.jobs[0].id')/exceptions" | jq -r '.exceptionHistory.entries[0].stacktrace // "no job exceptions"' | head -40
+          exit 1
       - name: Collect state
         if: always()
         run: |
