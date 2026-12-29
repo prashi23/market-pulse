@@ -4,8 +4,9 @@ per question). To run it for free on an open model served by Ollama, set SCREENE
     uv run python evals/run_evals.py
     SCREENER_MODEL=ollama/qwen3.5:9b uv run python evals/run_evals.py
 
-A question passes when every expected filter appears in the spec (order does not matter,
-extra harmless filters are allowed), and expected sort/limit match.
+A question passes when the spec has exactly the expected filters (order does not matter) and
+the expected sort/limit match. An extra filter is a failure: it silently hides rows the user
+asked for.
 """
 
 from __future__ import annotations
@@ -40,12 +41,10 @@ def check(spec: QuerySpec | None, expect: dict) -> tuple[bool, str]:
     if spec is None or spec.unsupported_reason:
         return False, f"unexpectedly unsupported: {spec and spec.unsupported_reason}"
     got = filter_set(spec)
-    missing = []
-    for field, op, value in expect["filters"]:
-        value = sorted(value) if isinstance(value, list) else value
-        if (field, op, value) not in got:
-            missing.append((field, op, value))
-    problems = [f"missing {m}" for m in missing]
+    want = [(field, op, sorted(value) if isinstance(value, list) else value)
+            for field, op, value in expect["filters"]]
+    problems = [f"missing {f}" for f in want if f not in got]
+    problems += [f"extra {f}" for f in got if f not in want]
     if "sort" in expect and (not spec.sort or [spec.sort.field, spec.sort.direction] != expect["sort"]):
         problems.append(f"sort {spec.sort} != {expect['sort']}")
     if "limit" in expect and spec.limit != expect["limit"]:

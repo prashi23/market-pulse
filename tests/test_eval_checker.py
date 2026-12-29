@@ -23,6 +23,16 @@ def test_missing_filter_fails():
     assert not ok and "missing" in why
 
 
+def test_extra_filter_fails():
+    # "top 5 biggest losers today" must not be narrowed to stocks down 5% or more.
+    losers = next(c for c in CASES if "losers" in c["question"])["expect"]
+    spec = {"filters": [], "sort": {"field": "change_1d_pct", "direction": "asc"}, "limit": 5}
+    assert check(QuerySpec.model_validate(spec), losers)[0]
+    narrowed = spec | {"filters": [{"field": "change_1d_pct", "op": "<=", "number": -5, "text": None}]}
+    ok, why = check(QuerySpec.model_validate(narrowed), losers)
+    assert not ok and "extra" in why
+
+
 def test_unsupported_expectation():
     assert check(None, {"unsupported": True})[0]
     assert not check(QuerySpec.model_validate(LARGE_CAP_TECH), {"unsupported": True})[0]
