@@ -3,9 +3,6 @@ name: loadtest
 
 on:
   workflow_dispatch:
-  push:   # GitHub only offers "Run workflow" once this file is on main; remove this trigger then
-    branches: [load-test]
-    paths: ["src/**", "loadtest/**", "docker-compose.yml", ".github/workflows/loadtest.yaml"]
 
 permissions:
   contents: read
