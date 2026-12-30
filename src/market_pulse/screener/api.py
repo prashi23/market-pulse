@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import threading
 import time
 from pathlib import Path
 from typing import Any, Protocol
@@ -19,6 +18,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from .. import db
+from ..snapshot import Snapshot
 from .cache import SpecCache
 from .compiler import compile_spec
 from .spec import QuerySpec
@@ -29,6 +29,8 @@ EVALS_PATH = Path(__file__).resolve().parents[3] / "evals" / "questions.json"
 # The page loads nothing from other origins; say so to the browser too.
 PAGE_CSP = ("default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; "
             "frame-ancestors 'none'")
+
+STALE_AFTER_S = 120
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("screener")
@@ -65,10 +67,10 @@ def load_examples(path: Path = EVALS_PATH) -> list[dict]:
 
 
 def create_app(translator: Any, con, cache: SpecCache, valkey=None, *, demo: bool = False,
-               live_prices: PriceSource | None = None, examples: list[dict] | None = None) -> FastAPI:
+               live_prices: PriceSource | None = None, snapshot: Snapshot | None = None,
+               examples: list[dict] | None = None) -> FastAPI:
     """`translator` is a Translator or anything with the same `translate(question)` method."""
     app = FastAPI(title="market-pulse screener")
-    lock = threading.Lock()  # one DuckDB connection; serialise access
     examples = load_examples() if examples is None else examples
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -87,7 +89,11 @@ def create_app(translator: Any, con, cache: SpecCache, valkey=None, *, demo: boo
 
     @app.get("/healthz")
     def healthz():
-        return {"status": "ok"}
+        # Old data is still served: restarting this process would not bring the lake back.
+        if snapshot is None:
+            return {"status": "ok"}
+        return {"status": "stale" if snapshot.age_s() > STALE_AFTER_S else "ok",
+                "data_age_s": round(snapshot.age_s(), 1)}
 
     @app.post("/screen", response_model=ScreenResponse)
     def screen(req: ScreenRequest):
@@ -104,8 +110,8 @@ def create_app(translator: Any, con, cache: SpecCache, valkey=None, *, demo: boo
             raise HTTPException(status_code=422, detail=spec.unsupported_reason)
 
         sql, params = compile_spec(spec)
-        with lock:
-            cur = con.execute(sql, params)
+        with con.cursor() as cur:   # its own cursor, so screens can run at the same time
+            cur.execute(sql, params)
             cols = [d[0] for d in cur.description]
             rows = [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
         log.info("screen q=%r cached=%s rows=%d", req.question, cached, len(rows))
@@ -147,8 +153,8 @@ def main() -> None:
         from .prices import SimulatedPrices
         from .recorded import RecordedTranslator
 
-        con = db.connect(os.getenv("DATA_DIR", "data"))
-        app = create_app(RecordedTranslator(), con, SpecCache(None), demo=True,
+        snapshot = Snapshot(db.connect(os.getenv("DATA_DIR", "data")))   # the data never changes
+        app = create_app(RecordedTranslator(), snapshot.con, SpecCache(None), demo=True,
                          live_prices=SimulatedPrices().start())
         log.info("demo mode: recorded translations, simulated prices")
         uvicorn.run(app, host=os.getenv("HOST", "127.0.0.1"), port=port)
@@ -161,9 +167,10 @@ def main() -> None:
     valkey = None
     if url := os.getenv("VALKEY_URL"):
         valkey = redis.Redis.from_url(url)
-    con = db.connect(os.getenv("DATA_DIR", "data"), db.iceberg_from_env())
+    snapshot = Snapshot(db.connect(os.getenv("DATA_DIR", "data"), db.iceberg_from_env())).start()
     model = os.getenv("SCREENER_MODEL") or MODEL
-    app = create_app(Translator(client_for(model), model=model), con, SpecCache(valkey), valkey)
+    app = create_app(Translator(client_for(model), model=model), snapshot.con, SpecCache(valkey),
+                     valkey, snapshot=snapshot)
     uvicorn.run(app, host="0.0.0.0", port=port)
 
 

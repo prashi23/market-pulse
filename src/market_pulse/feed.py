@@ -50,7 +50,15 @@ class Simulator:
                               self.rng.randint(1, 50) * 100, now_ms))
         return ticks
 
-    def stream(self, interval_s: float = 0.5) -> Iterator[Tick]:
+    def stream(self, interval_s: float = 0.5, backfill_min: float = 0, speedup: float = 60) -> Iterator[Tick]:
+        """Live ticks. With backfill_min, first replay that many minutes at `speedup` times real time."""
+        event = time.time() - backfill_min * 60
+        due = time.monotonic()
+        while backfill_min and event < time.time():
+            yield from self.step(interval_s, int(event * 1000))
+            event += interval_s
+            due += interval_s / speedup
+            time.sleep(max(0.0, due - time.monotonic()))
         while True:
             yield from self.step(interval_s, int(time.time() * 1000))
             time.sleep(interval_s)
@@ -66,7 +74,7 @@ def main() -> None:
                          "enable.idempotence": True})
     print(f"publishing ticks for {len(UNIVERSE)} symbols to {brokers}/{topic}", flush=True)
     sent = 0
-    for tick in Simulator().stream(interval):
+    for tick in Simulator().stream(interval, float(os.getenv("FEED_BACKFILL_MIN", "0"))):
         producer.produce(topic, key=tick.symbol, value=tick.to_json())
         sent += 1
         if sent % 1000 == 0:

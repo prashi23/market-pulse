@@ -22,7 +22,9 @@ Ask *"large-cap tech, P/E under 20, up 5% this week"* and get a table back, comp
 - Every answer is explainable. The API returns the spec, the SQL and the model's one-line explanation alongside the rows.
 - Questions the data can't answer (news, forecasts, "what should I buy") are refused, not invented.
 
-**The cache stores translations, not results.** The paid, slow step (question → spec) is cached in Valkey, keyed by the normalised question and the prompt version. Results are always recomputed, so a cached screen still shows live prices.
+**The cache stores translations, not results.** The paid, slow step (question → spec) is cached in Valkey, keyed by the normalised question and the prompt version. Results are always recomputed, so a cached screen still shows recent prices.
+
+**Screens are answered from memory.** A background thread copies the screener's data into a small in-memory table every 10 seconds, reading only new bars from Iceberg. Screens do not wait for S3 or for each other, and keep working on the last good data if the lake is down; `/healthz` reports how old that data is. On the full stack with 8 hours of bars, this met the target (p95 within 500 ms) at up to 480 requests/s; the version before it missed at 1. [Results and limits](docs/load-test.md).
 
 **Streaming is event-time.** Flink assigns ticks to 1-minute windows by trade time, with a watermark for late data, and writes OHLCV bars to an Apache Iceberg table. DuckDB reads Iceberg directly, so the same table serves the screener, notebooks, or Spark later.
 
@@ -43,6 +45,7 @@ make test                          # unit tests, no Docker or API key needed
 export ANTHROPIC_API_KEY=...
 make up                            # Kafka, Flink, Iceberg, SeaweedFS, Valkey, feed, screener
 make screen Q="large-cap tech, P/E under 20, up 5% this week"
+make loadtest                      # find the traffic a running screener can take
 make evals                         # score the translator on evals/questions.json
 make static-demo                   # server-free copy of the UI in dist/static-demo (sample questions only)
 ```
