@@ -36,19 +36,22 @@ windows() {
 import os
 from market_pulse import db
 con = db.connect(os.environ["DATA_DIR"], db.iceberg_from_env())
-print(*con.execute("SELECT count(DISTINCT window_start), count(*) FROM lake.market.bars_1m").fetchone())' 2>/dev/null || echo "0 0"
+n = con.execute("SELECT count(DISTINCT window_start), count(*) FROM lake.market.bars_1m").fetchone()
+print("\nBARS", *n)' 2>/dev/null | sed -n 's/^BARS //p' || echo "0 0"   # DuckDB prints progress bars to stdout too
 }
 ask() {   # seconds for one screen, or "failed"
   curl -sf -o /dev/null -m 60 -w '%{time_total}' "localhost:$1/screen" -H 'content-type: application/json' \
     -d '{"question": "top 5 biggest losers today"}' || echo failed
 }
 
-{ echo "| Minutes of bars | Rows | One screen, before | One screen, after |"; echo "|---|---|---|---|"; } > "${OUT}/growth.md"
+age() { curl -sf -m 10 localhost:8000/healthz | python3 -c 'import json, sys; print(json.load(sys.stdin)["data_age_s"])' || echo "?"; }
+
+{ echo "| Minutes of bars | Rows | One screen, before | One screen, after | Age of data, after |"; echo "|---|---|---|---|---|"; } > "${OUT}/growth.md"
 deadline=$((SECONDS + BACKFILL_MIN * 3 + 600))
 while :; do
   read -r minutes rows <<< "$(windows)"
   if ((minutes > 0)); then
-    echo "| ${minutes} | ${rows} | $(ask 8001) s | $(ask 8000) s |" | tee -a "${OUT}/growth.md"
+    echo "| ${minutes} | ${rows} | $(ask 8001) s | $(ask 8000) s | $(age) s |" | tee -a "${OUT}/growth.md"
   fi
   ((minutes >= BACKFILL_MIN - 5)) && break
   if ((SECONDS > deadline)); then echo "only ${minutes} minutes of bars were written" >&2; exit 1; fi
