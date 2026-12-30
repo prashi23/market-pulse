@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-readonly BEFORE_REF="${BEFORE_REF:-0987101}"
+readonly BEFORE_REF="${BEFORE_REF:-0987101794ca59a13094d278e491db4179c3a0cb}"
 readonly BACKFILL_MIN="${BACKFILL_MIN:-480}"
 readonly OUT="${OUT:-proof}"
 export CHECKPOINT_INTERVAL=1s FEED_BACKFILL_MIN="${BACKFILL_MIN}" ANTHROPIC_API_KEY=unused COMPOSE_PROJECT_NAME=mpload
