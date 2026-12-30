@@ -1,4 +1,4 @@
-.PHONY: help test lint demo static-demo up down logs seed screen evals
+.PHONY: help test lint demo loadtest loadtest-stack static-demo up down logs seed screen evals
 
 help:  ## show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-10s %s\n", $$1, $$2}'
@@ -34,6 +34,12 @@ seed:  ## write demo parquet data to ./data
 screen:  ## ask the screener a question: make screen Q="large-cap tech up 5% this week"
 	@curl -s localhost:8000/screen -H 'content-type: application/json' \
 	  -d "$$(python3 -c 'import json,sys; print(json.dumps({"question": sys.argv[1]}))' "$(Q)")" | python3 -m json.tool
+
+loadtest:  ## find the traffic a running screener can take (start one first: make demo)
+	python3 loadtest/loadtest.py $(LOADTEST_ARGS)
+
+loadtest-stack:  ## compare old and new code on the full stack with a large live table (needs Docker)
+	bash loadtest/stack.sh
 
 evals:  ## score the translator against evals/questions.json (calls the API, ~$0.10)
 	uv run python evals/run_evals.py

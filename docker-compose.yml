@@ -79,7 +79,7 @@ services:
     environment: &flink-env
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
-        execution.checkpointing.interval: 30s
+        execution.checkpointing.interval: ${CHECKPOINT_INTERVAL:-30s}
       AWS_ACCESS_KEY_ID: admin
       AWS_SECRET_ACCESS_KEY: password
       AWS_REGION: us-east-1
@@ -103,7 +103,7 @@ services:
       FLINK_PROPERTIES: |
         jobmanager.rpc.address: flink-jobmanager
         rest.address: flink-jobmanager
-        execution.checkpointing.interval: 30s
+        execution.checkpointing.interval: ${CHECKPOINT_INTERVAL:-30s}
     # Use the image's entrypoint: it is what applies FLINK_PROPERTIES.
     command: ["/opt/flink/bin/sql-client.sh", "-f", "/opt/sql/bars_1m.sql"]
     restart: on-failure
@@ -111,6 +111,9 @@ services:
   feed:
     <<: *app
     command: mp-feed
+    environment:
+      <<: *app-env
+      FEED_BACKFILL_MIN: ${FEED_BACKFILL_MIN:-0}   # replay this much history first (load tests)
 
   cache-writer:
     <<: *app

@@ -1,7 +1,7 @@
 """Cache translated specs in Valkey.
 
 Only the question -> spec translation is cached (that is the slow, paid step). Results are
-always computed fresh, so cached screens still show live prices.
+always computed again, so cached screens still show current prices.
 """
 
 from __future__ import annotations
